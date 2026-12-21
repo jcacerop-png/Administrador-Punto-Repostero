@@ -1,0 +1,21 @@
+{
+  "name": "El Punto Repostero · Administración",
+  "short_name": "Admin Repostero",
+  "description": "Panel de gestión de productos, carrusel y pedidos en tiempo real de El Punto Repostero.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./assets/logo-punto-repostero.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

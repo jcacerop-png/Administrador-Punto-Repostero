@@ -1,0 +1,125 @@
+/* ==========================================================================
+   El Punto Repostero · Sistema de diseño (Claro por defecto + Oscuro opcional)
+   Estética editorial de repostería artesanal: blanco puro, tinta espresso,
+   acento frambuesa refinado (del logo real) y detalles champaña.
+   ========================================================================== */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Superficies — Blanco puro como lienzo principal */
+  --bg-page: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #FFFFFF;
+  --bg-soft: #FAF7F5;
+  --bg-subtle: #F5F1EE;
+  --bg-media: #F3EEEA;
+  --bg-topbar: #161214;
+  --bg-footer: #151113;
+
+  /* Identidad de marca (frambuesa editorial, equilibrada y legible) */
+  --brand-primary: #B41E5A;
+  --brand-primary-hover: #96164A;
+  --brand-primary-active: #7A103B;
+  --brand-soft: #FBF0F4;
+  --brand-border-soft: #ECD0DC;
+
+  /* Acento secundario cálido (champaña / cacao dorado) */
+  --accent-gold: #A98350;
+  --accent-gold-soft: #F8F3EC;
+
+  /* Estados semánticos sobrios */
+  --state-ok-bg: #EAF5EE;
+  --state-ok-text: #1E6B3E;
+  --state-low-bg: #FDF3E2;
+  --state-low-text: #8F5608;
+  --state-out-bg: #F1ECEE;
+  --state-out-text: #6B6266;
+  --state-danger: #C92A42;
+  --state-danger-bg: #FDECEF;
+  --state-info-bg: #EDF3FC;
+  --state-info-text: #1D55A0;
+
+  /* Texto y bordes */
+  --text-primary: #1B1618;
+  --text-secondary: #5C5357;
+  --text-muted: #8C8286;
+  --border-light: #EAE4E0;
+  --border-strong: #D6CCC7;
+
+  /* Cabecera translúcida */
+  --header-bg: rgba(255, 255, 255, 0.94);
+  --backdrop-bg: rgba(21, 17, 19, 0.52);
+
+  /* Radios, sombras y contenedor */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 3px rgba(27, 22, 24, 0.05), 0 1px 2px rgba(27, 22, 24, 0.03);
+  --shadow-md: 0 10px 28px rgba(27, 22, 24, 0.08);
+  --shadow-lg: 0 24px 56px rgba(27, 22, 24, 0.14);
+  --shadow-brand: 0 8px 22px rgba(180, 30, 90, 0.18);
+  --container-max: 1360px;
+
+  /* Tipografía */
+  --font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+
+  /* Movimiento y foco */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --dur-fast: .16s;
+  --dur: .28s;
+  --focus-ring: 0 0 0 3px rgba(180, 30, 90, 0.24);
+  --header-h: 68px;
+}
+
+/* Modo oscuro opcional (cacao profundo / obsidiana cálida, sin tonos neón) */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-page: #110E10;
+  --bg-surface: #1A1518;
+  --bg-elevated: #211B1E;
+  --bg-soft: #1D181B;
+  --bg-subtle: #241E21;
+  --bg-media: #2A2327;
+  --bg-topbar: #0B090A;
+  --bg-footer: #0B090A;
+
+  --brand-primary: #DF4B85;
+  --brand-primary-hover: #EB669B;
+  --brand-primary-active: #C83670;
+  --brand-soft: rgba(223, 75, 133, 0.15);
+  --brand-border-soft: rgba(223, 75, 133, 0.34);
+
+  --accent-gold: #CCA46E;
+  --accent-gold-soft: rgba(204, 164, 110, 0.14);
+
+  --state-ok-bg: rgba(46, 160, 96, 0.16);
+  --state-ok-text: #7BE0A4;
+  --state-low-bg: rgba(217, 146, 36, 0.16);
+  --state-low-text: #F5C36B;
+  --state-out-bg: rgba(255, 255, 255, 0.08);
+  --state-out-text: #ABA0A5;
+  --state-danger: #F05E73;
+  --state-danger-bg: rgba(240, 94, 115, 0.16);
+  --state-info-bg: rgba(78, 148, 240, 0.16);
+  --state-info-text: #8CC0FF;
+
+  --text-primary: #F5F0EE;
+  --text-secondary: #BBB1B5;
+  --text-muted: #867C80;
+  --border-light: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.17);
+
+  --header-bg: rgba(17, 14, 16, 0.92);
+  --backdrop-bg: rgba(0, 0, 0, 0.66);
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.56);
+  --shadow-brand: 0 8px 24px rgba(223, 75, 133, 0.24);
+  --focus-ring: 0 0 0 3px rgba(223, 75, 133, 0.35);
+}

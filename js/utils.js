@@ -1,0 +1,347 @@
+/* ==========================================================================
+   El Punto Repostero · Utilidades compartidas (window.PRUtils)
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var BASE = (document.documentElement.getAttribute('data-base') || './');
+
+  function resolveAsset(path) {
+    if (!path) return '';
+    var p = String(path).trim();
+    if (/^(https?:|data:image\/|blob:)/i.test(p)) return p;
+    if (p.indexOf('./') === 0) return BASE + p.slice(2);
+    if (p.charAt(0) === '/' || p.indexOf('../') === 0) return p;
+    return BASE + p;
+  }
+
+  /* ---------- Seguridad ---------- */
+  var ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' };
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"'`]/g, function (c) { return ESC_MAP[c]; });
+  }
+
+  function safeUrl(url, opts) {
+    opts = opts || {};
+    if (url == null) return '';
+    var u = String(url).trim();
+    if (!u) return '';
+    if (/^data:image\/(png|jpe?g|webp|gif|svg\+xml);/i.test(u)) return opts.allowData === false ? '' : u;
+    if (/^https?:\/\//i.test(u)) return u;
+    if (/^(\.\/|\.\.\/|#|\?)/.test(u)) return u;
+    if (/^[a-z0-9_\-\/\.]+\.(png|jpe?g|webp|gif|svg|html)$/i.test(u) && u.indexOf(':') === -1) return u;
+    if (/^(mailto:|tel:)/i.test(u) && opts.allowContact) return u;
+    return '';
+  }
+
+  /* ---------- Números y montos ---------- */
+  function round2(n) {
+    var x = Number(n);
+    if (!isFinite(x)) return 0;
+    return Math.round((x + Number.EPSILON) * 100) / 100;
+  }
+  function toNumber(v, fallback) {
+    if (typeof v === 'string') v = v.replace(/\s/g, '').replace(',', '.');
+    var n = Number(v);
+    return isFinite(n) ? n : (fallback == null ? 0 : fallback);
+  }
+  var fmtUsd = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var fmtBs = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function formatUsd(n) { return '$' + fmtUsd.format(round2(n)); }
+  function formatBsNumber(n) { return fmtBs.format(round2(n)); }
+  function formatBs(n) { return 'Bs. ' + formatBsNumber(n); }
+  function isValidRate(r) { return typeof r === 'number' && isFinite(r) && r > 0; }
+
+  /* ---------- Texto ---------- */
+  function normalizeText(s) {
+    return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function slugify(s) {
+    return normalizeText(s).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+  }
+  function uid(prefix) {
+    return (prefix || 'id') + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+  function orderCode() { return 'PR-' + String(Math.floor(1000 + Math.random() * 9000)); }
+  function debounce(fn, ms) {
+    var t;
+    return function () { var a = arguments, c = this; clearTimeout(t); t = setTimeout(function () { fn.apply(c, a); }, ms); };
+  }
+  function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+  function isPlainObject(o) { return o !== null && typeof o === 'object' && !Array.isArray(o); }
+  function deepMerge(target, src) {
+    var out = clone(target) || {};
+    if (!isPlainObject(src)) return out;
+    Object.keys(src).forEach(function (k) {
+      if (isPlainObject(src[k]) && isPlainObject(out[k])) out[k] = deepMerge(out[k], src[k]);
+      else out[k] = clone(src[k]);
+    });
+    return out;
+  }
+
+  /* ---------- Horario Venezuela (America/Caracas) ---------- */
+  var DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  var DAY_LABELS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  var WD = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+  function zonedNow(timezone, date) {
+    var d = date || new Date();
+    try {
+      var parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: timezone || 'America/Caracas', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+      }).formatToParts(d);
+      var o = {};
+      parts.forEach(function (p) { o[p.type] = p.value; });
+      return { day: WD[o.weekday], minutes: (parseInt(o.hour, 10) % 24) * 60 + parseInt(o.minute, 10) };
+    } catch (e) {
+      var t = new Date(d.getTime() - 4 * 3600 * 1000);
+      return { day: t.getUTCDay(), minutes: t.getUTCHours() * 60 + t.getUTCMinutes() };
+    }
+  }
+  function hhmmToMin(s) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(s || ''));
+    return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+  }
+  function formatTime12(s) {
+    var min = hhmmToMin(s);
+    if (min == null) return '';
+    var h = Math.floor(min / 60), mm = min % 60, suf = h >= 12 ? 'p.m.' : 'a.m.';
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return h12 + ':' + (mm < 10 ? '0' : '') + mm + ' ' + suf;
+  }
+  function getDayRule(schedule, day) {
+    var list = Array.isArray(schedule) ? schedule : [];
+    for (var i = 0; i < list.length; i++) if (Number(list[i].day) === day) return list[i];
+    return { day: day, closed: true };
+  }
+  function isOpenRule(rule) {
+    return rule && !rule.closed && hhmmToMin(rule.open) != null && hhmmToMin(rule.close) != null && hhmmToMin(rule.close) > hhmmToMin(rule.open);
+  }
+
+  function getOpenStatus(schedule, timezone, date) {
+    var now = zonedNow(timezone, date);
+    var today = getDayRule(schedule, now.day);
+    if (isOpenRule(today)) {
+      var o = hhmmToMin(today.open), c = hhmmToMin(today.close);
+      if (now.minutes >= o && now.minutes < c) {
+        var detail = 'Cierra a las ' + formatTime12(today.close);
+        return { open: true, label: 'Abierto ahora', detail: detail, text: 'Abierto · ' + detail };
+      }
+      if (now.minutes < o) {
+        var d1 = 'Abre hoy a las ' + formatTime12(today.open);
+        return { open: false, label: 'Cerrado', detail: d1, text: 'Cerrado · ' + d1 };
+      }
+    }
+    for (var k = 1; k <= 7; k++) {
+      var day = (now.day + k) % 7, rule = getDayRule(schedule, day);
+      if (isOpenRule(rule)) {
+        var when = k === 1 ? 'mañana' : 'el ' + DAY_NAMES[day];
+        var d2 = 'Abre ' + when + ' a las ' + formatTime12(rule.open);
+        return { open: false, label: 'Cerrado', detail: d2, text: 'Cerrado · ' + d2 };
+      }
+    }
+    return { open: false, label: 'Cerrado', detail: 'Horario por confirmar', text: 'Cerrado' };
+  }
+
+  function scheduleSummary(schedule) {
+    var order = [1, 2, 3, 4, 5, 6, 0], groups = [];
+    order.forEach(function (d) {
+      var r = getDayRule(schedule, d);
+      var hours = isOpenRule(r) ? formatTime12(r.open) + ' – ' + formatTime12(r.close) : 'Cerrado';
+      var last = groups[groups.length - 1];
+      if (last && last.hours === hours && order.indexOf(last.end) === order.indexOf(d) - 1) { last.end = d; }
+      else groups.push({ start: d, end: d, hours: hours });
+    });
+    return groups.map(function (g) {
+      var days = g.start === g.end ? DAY_LABELS[g.start] : DAY_LABELS[g.start] + ' a ' + DAY_LABELS[g.end].toLowerCase();
+      return { days: days, hours: g.hours, closed: g.hours === 'Cerrado' };
+    });
+  }
+
+  /* ---------- Stock y precios ---------- */
+  var STOCK_LABELS = { available: 'Disponible', low: 'Quedan pocas', out: 'Agotado' };
+  function variantStock(v) {
+    if (!v) return 'out';
+    var q = v.stockQty;
+    if (v.stockStatus === 'out' || (typeof q === 'number' && q <= 0)) return 'out';
+    if (v.stockStatus === 'low') return 'low';
+    return 'available';
+  }
+  function maxQty(v) {
+    if (variantStock(v) === 'out') return 0;
+    return (typeof v.stockQty === 'number' && v.stockQty > 0) ? Math.min(v.stockQty, 999) : 99;
+  }
+  function productStock(p) {
+    var vs = (p && p.variants) || [];
+    if (!vs.length) return 'out';
+    var st = vs.map(variantStock);
+    if (st.indexOf('available') > -1) return 'available';
+    if (st.indexOf('low') > -1) return 'low';
+    return 'out';
+  }
+  function priceRange(p) {
+    var prices = ((p && p.variants) || []).map(function (v) { return round2(v.priceUsd); }).filter(function (n) { return n > 0; });
+    if (!prices.length) return { min: 0, max: 0 };
+    return { min: Math.min.apply(null, prices), max: Math.max.apply(null, prices) };
+  }
+  function defaultVariant(p) {
+    var vs = (p && p.variants) || [];
+    for (var i = 0; i < vs.length; i++) if (variantStock(vs[i]) !== 'out') return vs[i];
+    return vs[0] || null;
+  }
+  var BADGES = {
+    new: { label: 'Nuevo', cls: 'new' },
+    sale: { label: 'Oferta', cls: 'sale' },
+    bestseller: { label: 'Más vendido', cls: 'best' },
+    wholesale: { label: 'Al mayor', cls: 'mayor' }
+  };
+
+  /* ---------- Íconos SVG ---------- */
+  var ICON_PATHS = {
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    cart: '<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+    grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',
+    chevronLeft: '<path d="m15 6-6 6 6 6"/>',
+    chevronRight: '<path d="m9 6 6 6-6 6"/>',
+    arrowUp: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+    refresh: '<path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+    check: '<path d="m5 12 5 5 9-10"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    crosshair: '<circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="2"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>',
+    store: '<path d="M4 9.5 5.5 4h13L20 9.5M4 9.5V20h16V9.5M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M10 20v-5h4v5"/>',
+    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 2.5-2.5L20 19"/>',
+    camera: '<path d="M4 8h3l2-2.5h6L17 8h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 8z"/><circle cx="12" cy="13.5" r="3.2"/>',
+    tag: '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.4"/>',
+    instagram: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/>',
+    tiktok: '<path d="M14 3.5v11.2a3.8 3.8 0 1 1-3.3-3.8"/><path d="M14 3.5c.4 2.6 2.2 4.4 5 4.6"/>',
+    whatsapp: '<path d="M4.5 19.5 5.6 16A8 8 0 1 1 8.4 18.6z"/><path d="M9.2 8.6c.2-.5.5-.6.8-.6h.5c.2 0 .4.1.5.4l.7 1.6c.1.3 0 .5-.2.7l-.5.6c.6 1.2 1.6 2.2 2.8 2.8l.6-.5c.2-.2.5-.3.7-.2l1.6.7c.3.1.4.3.4.5v.5c0 .3-.1.6-.6.8-.6.3-1.6.4-3-.3a8.3 8.3 0 0 1-3.6-3.6c-.7-1.4-.6-2.4-.3-3z" fill="currentColor" stroke="none"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M3 3l18 18M10.6 6A10 10 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.8 3.5M6.6 6.7C3.9 8.4 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+    duplicate: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    upload: '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
+    logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
+    home: '<path d="M4 11 12 4l8 7v9h-5v-6h-6v6H4z"/>',
+    box: '<path d="M3.5 8 12 3.5 20.5 8v8L12 20.5 3.5 16z"/><path d="M3.5 8 12 12.5 20.5 8M12 12.5v8"/>',
+    list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    print: '<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+    alert: '<path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11z"/>',
+    bell: '<path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9z"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>',
+    lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>',
+    shield: '<path d="M12 3 4.5 6.2v5.6c0 4.6 3.2 8.2 7.5 9.2 4.3-1 7.5-4.6 7.5-9.2V6.2z"/><path d="m9 12 2 2 4-4"/>',
+    external: '<path d="M14 4h6v6M10 14 20 4M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
+    candy: '<circle cx="12" cy="12" r="4.5"/><path d="M7.8 10.3 3.5 8l.8 4-.8 4 4.3-2.3M16.2 13.7l4.3 2.3-.8-4 .8-4-4.3 2.3"/>',
+    drop: '<path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z"/><path d="M9.5 15a2.6 2.6 0 0 0 2.5 2.5"/>',
+    chocolate: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M5 9.2h14M5 14.8h14M12 3.5v17"/>',
+    sparkle: '<path d="M12 3.5 13.8 10 20.5 12 13.8 14 12 20.5 10.2 14 3.5 12 10.2 10z"/>',
+    whisk: '<path d="M12 21v-6"/><path d="M12 15c-3.5 0-5-4.5-5-7.5a5 5 0 0 1 10 0c0 3-1.5 7.5-5 7.5z"/><path d="M12 15c-1.3 0-2-4.5-2-7.5S10.7 2.5 12 2.5 14 4.5 14 7.5 13.3 15 12 15z"/>',
+    cupcake: '<path d="M6 12h12l-1.6 8.5H7.6z"/><path d="M5.5 12a3 3 0 0 1 1.6-5.4A4.8 4.8 0 0 1 12 3.5a4.8 4.8 0 0 1 4.9 3.1A3 3 0 0 1 18.5 12"/><path d="M10 12l.6 8.5M14 12l-.6 8.5"/>',
+    cake: '<path d="M4 20.5h16M5 20.5v-7h14v7M5 16.5c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0"/><path d="M12 13.5v-4M12 7.5c-.8-.6-.8-1.6 0-3 .8 1.4.8 2.4 0 3z"/>',
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>'
+  };
+  var CATEGORY_ICONS = ['cupcake', 'cake', 'candy', 'drop', 'chocolate', 'box', 'sparkle', 'whisk', 'heart', 'tag', 'store', 'layers'];
+
+  function icon(name, cls) {
+    var p = ICON_PATHS[name] || ICON_PATHS.tag;
+    return '<svg class="ico ' + (cls || '') + '" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+  }
+
+  function placeholderHtml(label, iconName) {
+    return '<div class="ph-media" role="img" aria-label="' + escapeHtml(label || 'Producto de repostería') + '">' +
+      '<span class="ph-ring">' + icon(iconName || 'cupcake', 'ph-ico') + '</span>' +
+      (label ? '<span class="ph-label">' + escapeHtml(label) + '</span>' : '') +
+    '</div>';
+  }
+
+  function logoImgHtml(cls) {
+    return '<img class="' + escapeHtml(cls || 'brand-logo-img') + '" src="' + escapeHtml(resolveAsset('./assets/logo-punto-repostero.png')) + '" alt="El Punto Repostero · Cake Shop">';
+  }
+
+  /* ---------- Portapapeles y descargas ---------- */
+  function copyText(text) {
+    return new Promise(function (resolve) {
+      function legacy() {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          var ok = document.execCommand('copy'); document.body.removeChild(ta); resolve(ok);
+        } catch (e) { resolve(false); }
+      }
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(function () { resolve(true); }, legacy);
+      } else legacy();
+    });
+  }
+  function downloadFile(filename, content, mime) {
+    var blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 400);
+  }
+
+  /* ---------- Toast ---------- */
+  function toast(message, type) {
+    var host = document.getElementById('toast-host');
+    if (!host) { host = document.createElement('div'); host.id = 'toast-host'; host.setAttribute('aria-live', 'polite'); document.body.appendChild(host); }
+    var el = document.createElement('div');
+    el.className = 'toast' + (type ? ' toast--' + type : '');
+    el.textContent = message;
+    host.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('is-on'); });
+    setTimeout(function () { el.classList.remove('is-on'); setTimeout(function () { el.remove(); }, 300); }, 2800);
+  }
+
+  function formatDateTime(iso) {
+    try {
+      return new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
+    } catch (e) { return String(iso || ''); }
+  }
+
+  /* ---------- Tema Claro (siempre predeterminado al abrir) / Oscuro opcional ---------- */
+  function setTheme(theme) {
+    var mode = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', mode);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', mode === 'dark' ? '#110E10' : '#FFFFFF');
+    document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+      var isDark = mode === 'dark';
+      btn.setAttribute('aria-pressed', String(isDark));
+      btn.setAttribute('title', isDark ? 'Volver al modo claro' : 'Probar modo oscuro');
+      btn.innerHTML = icon(isDark ? 'sun' : 'moon') + '<span class="theme-toggle-lbl">' + (isDark ? 'Modo claro' : 'Modo oscuro') + '</span>';
+    });
+  }
+  function toggleTheme() {
+    var cur = document.documentElement.getAttribute('data-theme') || 'light';
+    setTheme(cur === 'dark' ? 'light' : 'dark');
+  }
+
+  window.PRUtils = {
+    BASE: BASE, resolveAsset: resolveAsset,
+    escapeHtml: escapeHtml, safeUrl: safeUrl,
+    round2: round2, toNumber: toNumber, formatUsd: formatUsd, formatBs: formatBs, formatBsNumber: formatBsNumber, isValidRate: isValidRate,
+    normalizeText: normalizeText, slugify: slugify, uid: uid, orderCode: orderCode, debounce: debounce, clone: clone, deepMerge: deepMerge, isPlainObject: isPlainObject,
+    DAY_LABELS: DAY_LABELS, zonedNow: zonedNow, formatTime12: formatTime12, getOpenStatus: getOpenStatus, scheduleSummary: scheduleSummary, hhmmToMin: hhmmToMin,
+    STOCK_LABELS: STOCK_LABELS, variantStock: variantStock, productStock: productStock, maxQty: maxQty, priceRange: priceRange, defaultVariant: defaultVariant, BADGES: BADGES,
+    ICON_PATHS: ICON_PATHS, CATEGORY_ICONS: CATEGORY_ICONS, icon: icon, placeholderHtml: placeholderHtml, logoImgHtml: logoImgHtml,
+    copyText: copyText, downloadFile: downloadFile, toast: toast, formatDateTime: formatDateTime,
+    setTheme: setTheme, toggleTheme: toggleTheme
+  };
+})();
