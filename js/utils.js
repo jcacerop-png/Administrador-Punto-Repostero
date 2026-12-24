@@ -1,21 +1,17 @@
 /* ==========================================================================
-   El Punto Repostero PZO · Utilidades compartidas (window.PRUtils)
-   Formato de montos, horario America/Caracas, búsqueda sin tildes,
-   escape XSS, validación de URLs, íconos SVG, toasts y helpers varios.
+   El Punto Repostero · Utilidades compartidas (window.PRUtils)
    ========================================================================== */
 (function () {
   'use strict';
 
-  /* ---------- Rutas: el panel vive en /admin/ y necesita "../" ---------- */
   var BASE = (document.documentElement.getAttribute('data-base') || './');
 
-  /** Convierte rutas guardadas como "./assets/..." a la ruta correcta según la página. */
   function resolveAsset(path) {
     if (!path) return '';
     var p = String(path).trim();
     if (/^(https?:|data:image\/|blob:)/i.test(p)) return p;
     if (p.indexOf('./') === 0) return BASE + p.slice(2);
-    if (p.charAt(0) === '/' || p.indexOf('../') === 0) return p; // se respeta, pero no se recomienda
+    if (p.charAt(0) === '/' || p.indexOf('../') === 0) return p;
     return BASE + p;
   }
 
@@ -25,10 +21,6 @@
     return String(value == null ? '' : value).replace(/[&<>"'`]/g, function (c) { return ESC_MAP[c]; });
   }
 
-  /**
-   * Devuelve la URL solo si es segura: http(s), rutas relativas ./ ../ assets/,
-   * anclas # y (opcional) data:image/. Bloquea javascript:, vbscript:, data:text, etc.
-   */
   function safeUrl(url, opts) {
     opts = opts || {};
     if (url == null) return '';
@@ -76,7 +68,7 @@
     return 'PR-' + String(Math.floor(1000 + Math.random() * 9000)) + tail;
   }
 
-  /** Normaliza un arreglo de hasta 3 imágenes de producto (compatibilidad con p.image). */
+  /** Normaliza hasta 3 imágenes por producto (compatible con p.image y p.imagenes). */
   function productImages(p) {
     var raw = [];
     if (p && Array.isArray(p.images) && p.images.length) raw = p.images;
@@ -90,13 +82,12 @@
     return out;
   }
 
-  /** Valida teléfono (entre 10 y 15 dígitos, ej. 0424-123-4567 o +58 424...). */
   function isValidPhone(phone) {
     var d = String(phone || '').replace(/\D/g, '');
     return d.length >= 10 && d.length <= 15;
   }
 
-  /** Formatea teléfono venezolano a dígitos internacionales +58 sin símbolo "+" para wa.me. */
+  /** Formatea teléfono venezolano a dígitos con código +58 para wa.me. */
   function formatVePhoneForWa(phone) {
     var d = String(phone || '').replace(/\D/g, '');
     if (!d) return '';
@@ -106,7 +97,7 @@
     return d;
   }
 
-  /* ---------- Audio y Notificaciones (Web Audio API, sin archivos MP3) ---------- */
+  /* ---------- Audio y Notificaciones (Web Audio API) ---------- */
   var audioCtx = null;
   function getAudioCtx() {
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -114,57 +105,48 @@
     if (!audioCtx) { try { audioCtx = new AC(); } catch (e) { return null; } }
     return audioCtx;
   }
-  /** Desbloquea el audio dentro de un clic del usuario (necesario en móviles). */
   function unlockAudio() {
     var ctx = getAudioCtx();
     if (!ctx) return false;
     try {
       if (ctx.state === 'suspended') ctx.resume();
-      var osc = ctx.createOscillator(), gain = ctx.createGain();
-      gain.gain.value = 0.0001;
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(); osc.stop(ctx.currentTime + 0.02);
+      var osc = ctx.createOscillator(), g = ctx.createGain();
+      g.gain.value = 0.0001;
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.01);
       return true;
     } catch (e) { return false; }
   }
-  /** Emite un sonido claro de alerta: 'new-order' | 'accepted' | 'rejected'. */
   function playAlertSound(kind) {
     var ctx = getAudioCtx();
     if (!ctx) return;
     try {
       if (ctx.state === 'suspended') ctx.resume();
-      var notes = kind === 'rejected'
-        ? [{ f: 349.23, d: 0.16, t: 0 }, { f: 261.63, d: 0.24, t: 0.18 }]
-        : (kind === 'accepted'
-          ? [{ f: 587.33, d: 0.14, t: 0 }, { f: 880.0, d: 0.26, t: 0.15 }]
-          : [{ f: 523.25, d: 0.12, t: 0 }, { f: 659.25, d: 0.12, t: 0.14 }, { f: 783.99, d: 0.24, t: 0.28 }]);
-      var base = ctx.currentTime + 0.02;
-      notes.forEach(function (n) {
-        var osc = ctx.createOscillator(), gain = ctx.createGain();
-        osc.type = kind === 'rejected' ? 'triangle' : 'sine';
-        osc.frequency.setValueAtTime(n.f, base + n.t);
-        gain.gain.setValueAtTime(0.001, base + n.t);
-        gain.gain.exponentialRampToValueAtTime(0.22, base + n.t + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, base + n.t + n.d);
-        osc.connect(gain); gain.connect(ctx.destination);
-        osc.start(base + n.t); osc.stop(base + n.t + n.d + 0.03);
+      var notes = kind === 'rejected' ? [440, 330] : (kind === 'new-order' ? [660, 880, 1046] : [523, 659, 784]);
+      var t = ctx.currentTime;
+      notes.forEach(function (freq, i) {
+        var osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t + i * 0.12);
+        g.gain.setValueAtTime(0.001, t + i * 0.12);
+        g.gain.exponentialRampToValueAtTime(0.18, t + i * 0.12 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.12 + 0.28);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(t + i * 0.12); osc.stop(t + i * 0.12 + 0.30);
       });
-    } catch (e) { /* bloqueado por política de autoplay */ }
+    } catch (e) { /* noop */ }
   }
   function requestNotificationPermission() {
     try {
-      if ('Notification' in window && Notification.permission === 'default') {
-        Notification.requestPermission().catch(function () {});
-      }
-    } catch (e) { /* no soportado */ }
+      if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    } catch (e) { /* noop */ }
   }
   function notifyUser(title, body) {
-    try { if (navigator.vibrate) navigator.vibrate([180, 90, 180]); } catch (e) {}
     try {
       if ('Notification' in window && Notification.permission === 'granted') {
         new Notification(title, { body: body || '' });
       }
-    } catch (e) { /* nada */ }
+    } catch (e) { /* noop */ }
   }
   function debounce(fn, ms) {
     var t;
@@ -172,7 +154,6 @@
   }
   function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
   function isPlainObject(o) { return o !== null && typeof o === 'object' && !Array.isArray(o); }
-  /** Mezcla profunda: los arrays se reemplazan completos. */
   function deepMerge(target, src) {
     var out = clone(target) || {};
     if (!isPlainObject(src)) return out;
@@ -183,12 +164,11 @@
     return out;
   }
 
-  /* ---------- Horario America/Caracas ---------- */
+  /* ---------- Horario Venezuela (America/Caracas) ---------- */
   var DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   var DAY_LABELS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   var WD = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
-  /** Día (0-6) y minutos desde medianoche en la zona horaria indicada. */
   function zonedNow(timezone, date) {
     var d = date || new Date();
     try {
@@ -199,7 +179,6 @@
       parts.forEach(function (p) { o[p.type] = p.value; });
       return { day: WD[o.weekday], minutes: (parseInt(o.hour, 10) % 24) * 60 + parseInt(o.minute, 10) };
     } catch (e) {
-      // Respaldo: Venezuela es UTC-4 todo el año (sin horario de verano)
       var t = new Date(d.getTime() - 4 * 3600 * 1000);
       return { day: t.getUTCDay(), minutes: t.getUTCHours() * 60 + t.getUTCMinutes() };
     }
@@ -208,7 +187,6 @@
     var m = /^(\d{1,2}):(\d{2})$/.exec(String(s || ''));
     return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
   }
-  /** "17:00" → "5:00 p.m." */
   function formatTime12(s) {
     var min = hhmmToMin(s);
     if (min == null) return '';
@@ -225,10 +203,6 @@
     return rule && !rule.closed && hhmmToMin(rule.open) != null && hhmmToMin(rule.close) != null && hhmmToMin(rule.close) > hhmmToMin(rule.open);
   }
 
-  /**
-   * Estado de apertura: { open, label, detail, text }
-   * Ej.: "Abierto · Cierra a las 5:00 p.m." / "Cerrado · Abre el lunes a las 8:00 a.m."
-   */
   function getOpenStatus(schedule, timezone, date) {
     var now = zonedNow(timezone, date);
     var today = getDayRule(schedule, now.day);
@@ -254,7 +228,6 @@
     return { open: false, label: 'Cerrado', detail: 'Horario por confirmar', text: 'Cerrado' };
   }
 
-  /** Agrupa días con el mismo horario: [{ days: 'Lunes a viernes', hours: '8:00 a.m. – 5:00 p.m.' }] */
   function scheduleSummary(schedule) {
     var order = [1, 2, 3, 4, 5, 6, 0], groups = [];
     order.forEach(function (d) {
@@ -296,7 +269,6 @@
     if (!prices.length) return { min: 0, max: 0 };
     return { min: Math.min.apply(null, prices), max: Math.max.apply(null, prices) };
   }
-  /** Primera variante con stock (o la primera si todas están agotadas). */
   function defaultVariant(p) {
     var vs = (p && p.variants) || [];
     for (var i = 0; i < vs.length; i++) if (variantStock(vs[i]) !== 'out') return vs[i];
@@ -309,7 +281,7 @@
     wholesale: { label: 'Al mayor', cls: 'mayor' }
   };
 
-  /* ---------- Íconos SVG (trazo, 24x24, sin dependencias) ---------- */
+  /* ---------- Íconos SVG ---------- */
   var ICON_PATHS = {
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     cart: '<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>',
@@ -320,6 +292,7 @@
     chevronLeft: '<path d="m15 6-6 6 6 6"/>',
     chevronRight: '<path d="m9 6 6 6-6 6"/>',
     arrowUp: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     minus: '<path d="M5 12h14"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
@@ -328,10 +301,12 @@
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
     check: '<path d="m5 12 5 5 9-10"/>',
     pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    crosshair: '<circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="2"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>',
     store: '<path d="M4 9.5 5.5 4h13L20 9.5M4 9.5V20h16V9.5M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M10 20v-5h4v5"/>',
     image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 2.5-2.5L20 19"/>',
+    camera: '<path d="M4 8h3l2-2.5h6L17 8h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 8z"/><circle cx="12" cy="13.5" r="3.2"/>',
     tag: '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.4"/>',
     instagram: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/>',
     tiktok: '<path d="M14 3.5v11.2a3.8 3.8 0 1 1-3.3-3.8"/><path d="M14 3.5c.4 2.6 2.2 4.4 5 4.6"/>',
@@ -351,13 +326,12 @@
     print: '<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',
     layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
     alert: '<path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>',
-    zoomIn: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>',
-    zoomOut: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>',
-    bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8.5-3 8.5h18s-3-1.5-3-8.5"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
-    shield: '<path d="M12 3 4.5 6v6c0 5 3.3 8.2 7.5 9.5 4.2-1.3 7.5-4.5 7.5-9.5V6z"/><path d="m9.5 12 1.8 1.8 3.5-3.8"/>',
-    xCircle: '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/>',
-    checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.8-5.1"/>',
-    // Íconos de categorías (repostería)
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11z"/>',
+    bell: '<path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9z"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>',
+    lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>',
+    shield: '<path d="M12 3 4.5 6.2v5.6c0 4.6 3.2 8.2 7.5 9.2 4.3-1 7.5-4.6 7.5-9.2V6.2z"/><path d="m9 12 2 2 4-4"/>',
+    external: '<path d="M14 4h6v6M10 14 20 4M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
     candy: '<circle cx="12" cy="12" r="4.5"/><path d="M7.8 10.3 3.5 8l.8 4-.8 4 4.3-2.3M16.2 13.7l4.3 2.3-.8-4 .8-4-4.3 2.3"/>',
     drop: '<path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z"/><path d="M9.5 15a2.6 2.6 0 0 0 2.5 2.5"/>',
     chocolate: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M5 9.2h14M5 14.8h14M12 3.5v17"/>',
@@ -365,7 +339,11 @@
     whisk: '<path d="M12 21v-6"/><path d="M12 15c-3.5 0-5-4.5-5-7.5a5 5 0 0 1 10 0c0 3-1.5 7.5-5 7.5z"/><path d="M12 15c-1.3 0-2-4.5-2-7.5S10.7 2.5 12 2.5 14 4.5 14 7.5 13.3 15 12 15z"/>',
     cupcake: '<path d="M6 12h12l-1.6 8.5H7.6z"/><path d="M5.5 12a3 3 0 0 1 1.6-5.4A4.8 4.8 0 0 1 12 3.5a4.8 4.8 0 0 1 4.9 3.1A3 3 0 0 1 18.5 12"/><path d="M10 12l.6 8.5M14 12l-.6 8.5"/>',
     cake: '<path d="M4 20.5h16M5 20.5v-7h14v7M5 16.5c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0"/><path d="M12 13.5v-4M12 7.5c-.8-.6-.8-1.6 0-3 .8 1.4.8 2.4 0 3z"/>',
-    heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>'
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+    checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.8-5.2"/>',
+    xCircle: '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/>',
+    zoomIn: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>',
+    zoomOut: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>'
   };
   var CATEGORY_ICONS = ['cupcake', 'cake', 'candy', 'drop', 'chocolate', 'box', 'sparkle', 'whisk', 'heart', 'tag', 'store', 'layers'];
 
@@ -374,29 +352,15 @@
     return '<svg class="ico ' + (cls || '') + '" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
   }
 
-  /** Placeholder minimalista para productos sin foto (nunca un bloque de color vacío). */
   function placeholderHtml(label, iconName) {
-    return '<div class="ph-media" role="img" aria-label="Foto pendiente">' + icon(iconName || 'cupcake', 'ph-ico') +
-      '<span class="ph-label">' + escapeHtml(label || 'Foto pendiente') + '</span></div>';
+    return '<div class="ph-media" role="img" aria-label="' + escapeHtml(label || 'Producto de repostería') + '">' +
+      '<span class="ph-ring">' + icon(iconName || 'cupcake', 'ph-ico') + '</span>' +
+      (label ? '<span class="ph-label">' + escapeHtml(label) + '</span>' : '') +
+    '</div>';
   }
 
-  /** Logo de respaldo en SVG (sello festoneado + cupcake) por si falta el archivo real. */
-  function logoFallbackSvg(size) {
-    var s = size || 48, scallops = '', n = 16, i;
-    for (i = 0; i < n; i++) {
-      var a = (i / n) * Math.PI * 2;
-      scallops += '<circle cx="' + (32 + Math.cos(a) * 27).toFixed(2) + '" cy="' + (32 + Math.sin(a) * 27).toFixed(2) + '" r="5.2"/>';
-    }
-    return '<svg class="logo-fallback" width="' + s + '" height="' + s + '" viewBox="0 0 64 64" role="img" aria-label="El Punto Repostero">' +
-      '<defs><radialGradient id="lgbg" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#FFF0F6"/><stop offset="1" stop-color="#F9C9DD"/></radialGradient></defs>' +
-      '<g fill="#E01E76">' + scallops + '<circle cx="32" cy="32" r="27"/></g>' +
-      '<circle cx="32" cy="32" r="24" fill="url(#lgbg)"/>' +
-      '<path d="M22 34h20l-2.6 12H24.6z" fill="#FFF3C4" stroke="#C11462" stroke-width="1.4" stroke-linejoin="round"/>' +
-      '<path d="M21 34a5 5 0 0 1 2.6-9A8.6 8.6 0 0 1 32 19a8.6 8.6 0 0 1 8.4 6A5 5 0 0 1 43 34z" fill="#E01E76"/>' +
-      '<path d="M32 15.5c-1.2-1.6-4-.8-3.3 1.4.5 1.5 3.3 3.1 3.3 3.1s2.8-1.6 3.3-3.1c.7-2.2-2.1-3-3.3-1.4z" fill="#9ED621"/>' +
-      '<g fill="#9ED621"><rect x="25" y="27" width="3.2" height="1.4" rx=".7" transform="rotate(-30 26.6 27.7)"/><rect x="36" y="28" width="3.2" height="1.4" rx=".7" transform="rotate(25 37.6 28.7)"/></g>' +
-      '<g fill="#fff"><rect x="30.5" y="25" width="3" height="1.3" rx=".65" transform="rotate(60 32 25.6)"/></g>' +
-      '</svg>';
+  function logoImgHtml(cls) {
+    return '<img class="' + escapeHtml(cls || 'brand-logo-img') + '" src="' + escapeHtml(resolveAsset('./assets/logo-punto-repostero.png')) + '" alt="El Punto Repostero · Cake Shop">';
   }
 
   /* ---------- Portapapeles y descargas ---------- */
@@ -431,19 +395,7 @@
     el.textContent = message;
     host.appendChild(el);
     requestAnimationFrame(function () { el.classList.add('is-on'); });
-    setTimeout(function () { el.classList.remove('is-on'); setTimeout(function () { el.remove(); }, 300); }, 2600);
-  }
-
-  /** Prueba si una imagen carga (para fallbacks e Inspector de assets). */
-  function probeImage(src, timeout) {
-    return new Promise(function (resolve) {
-      if (!src) return resolve({ ok: false });
-      var img = new Image(), done = false;
-      var t = setTimeout(function () { if (!done) { done = true; resolve({ ok: false, timeout: true }); } }, timeout || 6000);
-      img.onload = function () { if (done) return; done = true; clearTimeout(t); resolve({ ok: true, width: img.naturalWidth, height: img.naturalHeight }); };
-      img.onerror = function () { if (done) return; done = true; clearTimeout(t); resolve({ ok: false }); };
-      img.src = src;
-    });
+    setTimeout(function () { el.classList.remove('is-on'); setTimeout(function () { el.remove(); }, 300); }, 2800);
   }
 
   function formatDateTime(iso) {
@@ -452,16 +404,36 @@
     } catch (e) { return String(iso || ''); }
   }
 
+  /* ---------- Tema Claro (siempre predeterminado al abrir) / Oscuro opcional ---------- */
+  function setTheme(theme) {
+    var mode = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', mode);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', mode === 'dark' ? '#110E10' : '#FFFFFF');
+    document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+      var isDark = mode === 'dark';
+      btn.setAttribute('aria-pressed', String(isDark));
+      btn.setAttribute('title', isDark ? 'Volver al modo claro' : 'Probar modo oscuro');
+      btn.innerHTML = icon(isDark ? 'sun' : 'moon') + '<span class="theme-toggle-lbl">' + (isDark ? 'Modo claro' : 'Modo oscuro') + '</span>';
+    });
+  }
+  function toggleTheme() {
+    var cur = document.documentElement.getAttribute('data-theme') || 'light';
+    setTheme(cur === 'dark' ? 'light' : 'dark');
+  }
+
   window.PRUtils = {
     BASE: BASE, resolveAsset: resolveAsset,
     escapeHtml: escapeHtml, safeUrl: safeUrl,
     round2: round2, toNumber: toNumber, formatUsd: formatUsd, formatBs: formatBs, formatBsNumber: formatBsNumber, isValidRate: isValidRate,
-    normalizeText: normalizeText, slugify: slugify, uid: uid, orderCode: orderCode, debounce: debounce, clone: clone, deepMerge: deepMerge, isPlainObject: isPlainObject,
-    productImages: productImages, isValidPhone: isValidPhone, formatVePhoneForWa: formatVePhoneForWa,
+    normalizeText: normalizeText, slugify: slugify, uid: uid, orderCode: orderCode, productImages: productImages,
+    isValidPhone: isValidPhone, formatVePhoneForWa: formatVePhoneForWa,
     unlockAudio: unlockAudio, playAlertSound: playAlertSound, requestNotificationPermission: requestNotificationPermission, notifyUser: notifyUser,
+    debounce: debounce, clone: clone, deepMerge: deepMerge, isPlainObject: isPlainObject,
     DAY_LABELS: DAY_LABELS, zonedNow: zonedNow, formatTime12: formatTime12, getOpenStatus: getOpenStatus, scheduleSummary: scheduleSummary, hhmmToMin: hhmmToMin,
     STOCK_LABELS: STOCK_LABELS, variantStock: variantStock, productStock: productStock, maxQty: maxQty, priceRange: priceRange, defaultVariant: defaultVariant, BADGES: BADGES,
-    ICON_PATHS: ICON_PATHS, CATEGORY_ICONS: CATEGORY_ICONS, icon: icon, placeholderHtml: placeholderHtml, logoFallbackSvg: logoFallbackSvg,
-    copyText: copyText, downloadFile: downloadFile, toast: toast, probeImage: probeImage, formatDateTime: formatDateTime
+    ICON_PATHS: ICON_PATHS, CATEGORY_ICONS: CATEGORY_ICONS, icon: icon, placeholderHtml: placeholderHtml, logoImgHtml: logoImgHtml,
+    copyText: copyText, downloadFile: downloadFile, toast: toast, formatDateTime: formatDateTime,
+    setTheme: setTheme, toggleTheme: toggleTheme
   };
 })();

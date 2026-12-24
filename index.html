@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="es" data-base="./">
+<html lang="es" data-base="./" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Panel de Administración · El Punto del Repostero</title>
+  <title>Administración · El Punto Repostero</title>
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#E01E76">
+  <meta name="theme-color" content="#FFFFFF">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" href="./assets/favicon.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
 
-  <style>html,body{background:#FFF7FA;margin:0;font-family:'Arial','Helvetica Neue',Helvetica,sans-serif;}</style>
+  <style>html,body{background:#FFFFFF;margin:0;font-family:'Arial','Helvetica Neue',Helvetica,sans-serif;}</style>
 
   <link rel="stylesheet" href="./css/tokens.css">
   <link rel="stylesheet" href="./css/admin.css">
@@ -24,61 +24,73 @@
   <script src="./js/admin.js" defer></script>
 </head>
 <body>
-  <!-- A. Pantalla de acceso con animación de llegada suave -->
+  <!-- ======================================================================
+       PANTALLA DE ACCESO RÁPIDO (SOLO CONTRASEÑA)
+       ====================================================================== -->
   <div class="login-screen" id="login-screen">
+    <div class="login-top-bar">
+      <button type="button" class="theme-pill-btn" data-theme-toggle aria-pressed="false" title="Probar modo oscuro"></button>
+    </div>
+
     <div class="login-card">
       <div class="login-head">
-        <div class="login-logo" id="login-logo"></div>
-        <h1>Panel de Administración</h1>
-        <p>El Punto del Repostero · Puerto Ordaz</p>
+        <div class="login-logo">
+          <img src="./assets/logo-punto-repostero.png" alt="El Punto Repostero">
+        </div>
+        <h1>El Punto Repostero</h1>
+        <p>Panel de Administración</p>
       </div>
 
       <form class="login-form" id="login-form">
-        <div class="form-group" id="login-email-group">
-          <label class="label" for="login-email">Correo de administrador</label>
-          <input class="input" id="login-email" type="email" required autocomplete="email" placeholder="tu-correo@ejemplo.com">
+        <!-- Cuenta oculta por defecto para acceso rápido solo con contraseña -->
+        <div class="form-group" id="login-account-wrap" hidden>
+          <label class="label" for="login-email">Cuenta de administrador</label>
+          <input class="input" id="login-email" type="email" autocomplete="username" placeholder="admin@elpuntorepostero.com">
         </div>
 
         <div class="form-group">
-          <label class="label" id="login-pass-label" for="login-password">Contraseña</label>
+          <label class="label" for="login-password">Contraseña</label>
           <div class="pass-wrap">
-            <input class="input" id="login-password" type="password" required autocomplete="current-password" placeholder="Ingresa tu contraseña">
-            <button type="button" class="pass-toggle" id="login-pass-toggle" aria-label="Mostrar u ocultar clave"></button>
+            <span class="pass-lock-ico" id="login-lock-ico"></span>
+            <input class="input pass-input-padded" id="login-password" type="password" required autocomplete="current-password" placeholder="Escribe tu contraseña" autofocus>
+            <button type="button" class="pass-toggle" id="login-pass-toggle" aria-label="Mostrar u ocultar contraseña"></button>
           </div>
         </div>
 
         <label class="check-row">
           <input type="checkbox" id="login-remember" checked>
-          <span>Mantener sesión en esta pestaña</span>
+          <span>Mantener sesión abierta en este dispositivo</span>
         </label>
 
         <p class="login-error" id="login-error" hidden></p>
 
-        <button type="submit" class="btn btn-primary btn-block" id="login-submit-btn">Ingresar al panel</button>
+        <button type="submit" class="btn btn-primary btn-lg btn-block" id="login-submit-btn">Entrar al panel</button>
       </form>
 
-      <div class="login-notice" id="login-notice">
-        <strong>Acceso seguro con Supabase Auth:</strong> tus credenciales se validan directamente en el servidor de Supabase con políticas RLS. Ninguna clave se almacena en el código fuente.
-      </div>
-
       <div class="login-foot">
-        <a class="btn btn-ghost btn-sm" href="https://jcacerop-png.github.io/Catalogo-Punto-Repostero/">← Ver catálogo público</a>
+        <a class="login-link" id="login-catalog-link" href="https://jcacerop-png.github.io/Catalogo-Punto-Repostero/" target="_blank" rel="noopener noreferrer">Ver catálogo de clientes</a>
+        <span class="login-foot-sep" aria-hidden="true">·</span>
+        <button type="button" class="login-link" id="toggle-account-btn">Cambiar cuenta</button>
       </div>
     </div>
   </div>
 
-  <!-- Aplicación principal del panel -->
+  <!-- ======================================================================
+       PANEL PRINCIPAL DE ADMINISTRACIÓN
+       ====================================================================== -->
   <div class="admin-app" id="admin-app" hidden>
     <div class="adm-backdrop" id="adm-backdrop" aria-hidden="true"></div>
 
-    <!-- Sidebar fija en escritorio / cajón en móvil -->
-    <aside class="sidebar" id="sidebar" aria-label="Módulos de administración">
+    <!-- Barra lateral -->
+    <aside class="sidebar" id="sidebar" aria-label="Menú de administración">
       <div class="sidebar-head">
         <div class="sidebar-brand">
-          <span class="sidebar-logo" id="sidebar-logo"></span>
+          <span class="sidebar-logo">
+            <img src="./assets/logo-punto-repostero.png" alt="El Punto Repostero">
+          </span>
           <div>
-            <div class="sidebar-title">Punto del Repostero</div>
-            <div class="sidebar-sub">Admin · PZO</div>
+            <div class="sidebar-title">Punto Repostero</div>
+            <div class="sidebar-sub">Administración</div>
           </div>
         </div>
         <button type="button" class="icon-btn sidebar-close" id="sidebar-close" aria-label="Cerrar menú"></button>
@@ -86,72 +98,57 @@
 
       <nav class="sidebar-nav" id="sidebar-nav">
         <button type="button" class="side-item is-active" data-tab="dashboard"><span class="side-ico" data-ico="chart"></span><span>Resumen</span></button>
-        <button type="button" class="side-item" data-tab="orders"><span class="side-ico" data-ico="list"></span><span>Pedidos en vivo</span><span class="side-pill is-brand tabular" id="nav-count-orders" hidden>0</span></button>
+        <button type="button" class="side-item" data-tab="orders"><span class="side-ico" data-ico="list"></span><span>Pedidos</span><span class="side-pill is-brand tabular" id="nav-count-orders" hidden>0</span></button>
         <button type="button" class="side-item" data-tab="products"><span class="side-ico" data-ico="box"></span><span>Productos</span><span class="side-pill tabular" id="nav-count-products">0</span></button>
+        <button type="button" class="side-item" data-tab="banners"><span class="side-ico" data-ico="image"></span><span>Carrusel de inicio</span><span class="side-pill tabular" id="nav-count-banners">0/5</span></button>
         <button type="button" class="side-item" data-tab="categories"><span class="side-ico" data-ico="grid"></span><span>Categorías</span><span class="side-pill tabular" id="nav-count-categories">0</span></button>
         <button type="button" class="side-item" data-tab="brands"><span class="side-ico" data-ico="tag"></span><span>Marcas aliadas</span></button>
-        <button type="button" class="side-item" data-tab="banners"><span class="side-ico" data-ico="layers"></span><span>Banners y 3D</span></button>
-        <button type="button" class="side-item" data-tab="assets"><span class="side-ico" data-ico="image"></span><span>Inspector de Assets</span></button>
         <button type="button" class="side-item" data-tab="settings"><span class="side-ico" data-ico="settings"></span><span>Configuración</span></button>
       </nav>
 
       <div class="sidebar-foot">
-        <a class="btn btn-secondary btn-sm btn-block" href="https://jcacerop-png.github.io/Catalogo-Punto-Repostero/" target="_blank" rel="noopener noreferrer">← Ver catálogo</a>
+        <a class="btn btn-secondary btn-sm btn-block" id="sidebar-catalog-link" href="https://jcacerop-png.github.io/Catalogo-Punto-Repostero/" target="_blank" rel="noopener noreferrer">
+          <span id="sidebar-ext-ico"></span>
+          <span>Abrir catálogo público</span>
+        </a>
         <button type="button" class="btn btn-ghost btn-sm btn-block" id="logout-btn">Cerrar sesión</button>
       </div>
     </aside>
 
-    <!-- Columna de contenido -->
+    <!-- Área principal -->
     <div class="admin-main">
       <header class="adm-topbar">
         <div class="adm-topbar-left">
-          <button type="button" class="icon-btn mobile-nav-btn" id="sidebar-open" aria-label="Abrir navegación"></button>
+          <button type="button" class="icon-btn mobile-nav-btn" id="sidebar-open" aria-label="Abrir menú"></button>
           <h2 class="adm-page-title" id="adm-page-title">Resumen</h2>
         </div>
+
         <div class="adm-topbar-right">
           <div class="adm-bcv-chip" id="adm-bcv-chip">
-            <span class="tabular" id="adm-bcv-text">Tasa BCV: —</span>
+            <span class="tabular" id="adm-bcv-text">BCV: —</span>
             <button type="button" class="chip-refresh" id="adm-bcv-refresh" title="Actualizar tasa BCV" aria-label="Actualizar tasa BCV"></button>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" id="top-export-btn">Publicar / Exportar</button>
+
+          <button type="button" class="theme-pill-btn is-compact" data-theme-toggle aria-pressed="false" title="Probar modo oscuro"></button>
+
+          <div class="notif-wrap">
+            <button type="button" class="notif-btn" id="notif-bell-btn" aria-label="Notificaciones de pedidos" aria-expanded="false" aria-controls="notif-popover">
+              <span id="notif-bell-ico"></span>
+              <span class="notif-dot tabular" id="notif-badge" hidden>0</span>
+            </button>
+            <div class="notif-popover" id="notif-popover" hidden></div>
+          </div>
         </div>
       </header>
 
-      <!-- Alerta visual de Pedido Nuevo (Supabase Realtime) -->
-      <div class="new-order-banner" id="new-order-banner" hidden role="alert">
-        <div class="new-order-banner-left">
-          <span class="new-order-bell" id="new-order-bell"></span>
-          <span id="new-order-banner-text"><strong>¡Pedido nuevo!</strong> Tienes un pedido pendiente por atender.</span>
-        </div>
-        <div class="new-order-banner-actions">
-          <button type="button" class="btn btn-primary btn-sm" id="new-order-go-btn">Atender ahora</button>
-          <button type="button" class="icon-btn" id="new-order-dismiss" aria-label="Descartar alerta">✕</button>
-        </div>
-      </div>
+      <!-- Alerta interactiva cuando entra un pedido nuevo -->
+      <div class="order-alert-bar" id="order-alert-bar" hidden role="alert"></div>
 
-      <!-- Banner de cambios sin publicar (solo modo local) -->
-      <div class="dirty-banner" id="dirty-banner" hidden role="status">
-        <div class="dirty-banner-text">
-          <span class="dirty-ico" id="dirty-ico"></span>
-          <span>Tienes cambios guardados solo en este navegador. Para que los vean todos tus clientes en GitHub Pages, exporta <code>catalog-data.js</code> y súbelo al repositorio.</span>
-        </div>
-        <button type="button" class="btn btn-primary btn-sm" id="dirty-export-btn">Publicar / Exportar</button>
-      </div>
-
-      <div class="published-banner" id="sb-seed-banner" hidden role="status">
-        <span><strong>Supabase conectado:</strong> tu base de datos está lista pero aún no tiene productos cargados. Sube el catálogo inicial ahora para sincronizarlo en vivo.</span>
-        <button type="button" class="btn btn-primary btn-sm" id="sb-seed-btn">Subir catálogo inicial a Supabase</button>
-      </div>
-
-      <div class="published-banner" id="published-banner" hidden role="status">
-        <span>Hay una nueva versión publicada en <code>js/catalog-data.js</code>. ¿Quieres cargarla en este navegador?</span>
-        <button type="button" class="btn btn-secondary btn-sm" id="apply-published-btn">Cargar versión publicada</button>
-      </div>
-
+      <!-- Contenido del módulo activo -->
       <main class="adm-content" id="adm-content"></main>
     </div>
 
-    <!-- Drawer lateral para edición -->
+    <!-- Panel deslizante de edición / detalle -->
     <aside class="adm-drawer" id="adm-drawer" role="dialog" aria-modal="true" aria-hidden="true">
       <div class="adm-drawer-head">
         <h3 id="adm-drawer-title">Editor</h3>
@@ -169,7 +166,7 @@
       </div>
     </div>
 
-    <!-- Área exclusiva de impresión -->
+    <!-- Área exclusiva para imprimir recibo de pedido -->
     <div class="print-area" id="print-area" aria-hidden="true"></div>
   </div>
 
